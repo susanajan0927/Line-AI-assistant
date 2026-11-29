@@ -1379,7 +1379,7 @@
 </div>
 
 <script>
-    const GAS_WEB_APP_URL = "https://script.google.com/macros/s/AKfycbw-GGzOiHOqdzscI2vjCkHMol2YrhetRFwy85-0a0PhQOaiIeiwVk08GEc87YjE_8wPNg/exec";     
+    const GAS_WEB_APP_URL = "https://script.google.com/macros/s/AKfycbxC8_k6_wCKQs9mZbpTv7faCegFhDlxFa8MFmuhNHMlCLlxaF5YQ8j1R0-Orqnzrg2I8w/exec";     
     const micWrapper = document.getElementById('micWrapper');
     const micButton = document.getElementById('micButton');
     const statusText = document.getElementById('status');
@@ -2664,24 +2664,20 @@ resetToInitial();
        let isChantYtPlaying = false;
     let isChantDrivePlaying = false;
 
-        // ✨ 自動擷取 Google Drive 分享連結中的「檔案 ID」並轉為直連音訊網址
-    function extractGoogleDriveAudioUrl(url) {
+        // ✨ 自動擷取 Google Drive 分享連結中的「檔案 ID」
+    function extractGoogleDriveFileId(url) {
         if (!url) return "";
         const match = url.match(/drive\.google\.com\/(?:file\/d\/|open\?id=|uc\?.*id=)([a-zA-Z0-9_-]+)/);
-        if (match && match[1]) {
-            const driveHost = "https://" + "drive.google" + ".com";
-            return driveHost + "/uc?export=download&id=" + match[1];
-        }
-        return "";
+        return (match && match[1]) ? match[1] : "";
     }
 
     // 1. 按下「聽取經咒學習」：自動判斷 YouTube 或 Google Drive 並播放聲音
-    function startChantYtListen() {
+    async function startChantYtListen() {
         const urlInput = document.getElementById('chantYtUrlInput').value.trim();
         const videoId = extractYouTubeVideoId(urlInput);
-        const driveAudioUrl = extractGoogleDriveAudioUrl(urlInput);
+        const driveFileId = extractGoogleDriveFileId(urlInput);
 
-        if (!videoId && !driveAudioUrl) {
+        if (!videoId && !driveFileId) {
             alert("請先貼上正確的 YouTube 網址，或 Google Drive 音檔分享連結喔！");
             return;
         }
@@ -2704,17 +2700,24 @@ resetToInitial();
         const statusEl = document.getElementById('chantYtStatus');
         statusEl.style.display = 'block';
 
-        // 情況 A：Google Drive 雲端硬碟音檔
-        if (driveAudioUrl) {
-            statusEl.innerText = "☁️ 正在載入雲端硬碟經咒音檔...（聽熟後可按右側「停止播放(自己唸)」）";
-            driveAudio.src = driveAudioUrl;
-            driveAudio.play().then(() => {
-                isChantDrivePlaying = true;
-                statusEl.innerText = "🎧 正在播放雲端硬碟經咒音檔（自動循環中）...";
-            }).catch(err => {
-                console.error("Google Drive 音檔播放失敗:", err);
-                statusEl.innerText = "⚠️ 無法播放雲端音檔，請確認該檔案已開啟「知道連結的使用者」權限！";
-            });
+        // 情況 A：Google Drive 雲端硬碟音檔（透過 GAS 安全讀取）
+        if (driveFileId) {
+            statusEl.innerText = "☁️ 正在從您的雲端硬碟安全載入音檔，請稍候 2～3 秒...";
+            try {
+                const res = await fetch(`${GAS_WEB_APP_URL}?action=getDriveAudio&id=${driveFileId}`);
+                const resJson = await res.json();
+                if (resJson && resJson.status === 'success' && resJson.dataUrl) {
+                    driveAudio.src = resJson.dataUrl;
+                    await driveAudio.play();
+                    isChantDrivePlaying = true;
+                    statusEl.innerText = "🎧 正在播放雲端硬碟經咒音檔（自動循環中）...";
+                } else {
+                    statusEl.innerText = "⚠️ 無法讀取雲端音檔：" + (resJson.message || "請確認檔案存在且 GAS 已授權 DriveApp");
+                }
+            } catch (err) {
+                console.error("Google Drive 音檔載入失敗:", err);
+                statusEl.innerText = "⚠️ 雲端連線或播放失敗，請再試一次！";
+            }
             return;
         }
 
