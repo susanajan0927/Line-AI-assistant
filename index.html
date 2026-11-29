@@ -1212,8 +1212,8 @@
                     <input type="text" id="chantNameInput" class="chant-input" placeholder="例如：大悲咒、心經、南無阿彌陀佛" value="南無阿彌陀佛">
                 </div>
                 <div>
-                    <label style="font-size: 0.84rem; font-weight: 700; color: #92400e;">🎧 經咒學習 YouTube 連結（可選填）：</label>
-                    <input type="text" id="chantYtUrlInput" class="chant-input" placeholder="貼上 YouTube 唸誦學習網址...">
+                    <label style="font-size: 0.84rem; font-weight: 700; color: #92400e;">🎧 經咒學習連結（支援 YouTube 或 Google Drive 音檔）：</label>
+                    <input type="text" id="chantYtUrlInput" class="chant-input" placeholder="貼上 YouTube 網址 或 Google Drive 音檔分享連結...">
                 </div>
                 <div>
                     <div style="display: flex; justify-content: space-between; align-items: center;">
@@ -2526,8 +2526,7 @@ resetToInitial();
     let chantSeconds = 0;
     let chantTimerInterval = null;
     let isChantTiming = false;
-    let isChantYtPlaying = false;
-
+   
     // 內建預設常用經咒與對應迴向文（使用者可隨時新增/修改並同步雲端）
     const DEFAULT_CHANT_PRESETS = [
         {
@@ -2662,24 +2661,65 @@ resetToInitial();
         if (savedDedication) document.getElementById('chantDedicationInput').value = savedDedication;
     }
 
-    // 1. 按下「聽取經咒學習」：播放 YouTube 聲音
+       let isChantYtPlaying = false;
+    let isChantDrivePlaying = false;
+
+        // ✨ 自動擷取 Google Drive 分享連結中的「檔案 ID」並轉為直連音訊網址
+    function extractGoogleDriveAudioUrl(url) {
+        if (!url) return "";
+        const match = url.match(/drive\.google\.com\/(?:file\/d\/|open\?id=|uc\?.*id=)([a-zA-Z0-9_-]+)/);
+        if (match && match[1]) {
+            const driveHost = "https://" + "drive.google" + ".com";
+            return driveHost + "/uc?export=download&id=" + match[1];
+        }
+        return "";
+    }
+
+    // 1. 按下「聽取經咒學習」：自動判斷 YouTube 或 Google Drive 並播放聲音
     function startChantYtListen() {
         const urlInput = document.getElementById('chantYtUrlInput').value.trim();
         const videoId = extractYouTubeVideoId(urlInput);
-        if (!videoId) {
-            alert("請先貼上正確的 YouTube 唸佛學習網址喔！");
+        const driveAudioUrl = extractGoogleDriveAudioUrl(urlInput);
+
+        if (!videoId && !driveAudioUrl) {
+            alert("請先貼上正確的 YouTube 網址，或 Google Drive 音檔分享連結喔！");
             return;
         }
+
         localStorage.setItem('ai_chant_yt', urlInput);
         localStorage.setItem('ai_chant_name', document.getElementById('chantNameInput').value.trim());
 
         isWishMusicPlaying = false;
         updateMusicButtonUI();
+        if (ytPlayer && typeof ytPlayer.pauseVideo === 'function') {
+            ytPlayer.pauseVideo();
+            isChantYtPlaying = false;
+        }
+        const driveAudio = document.getElementById('driveAudioPlayer');
+        if (driveAudio) {
+            driveAudio.pause();
+            isChantDrivePlaying = false;
+        }
 
         const statusEl = document.getElementById('chantYtStatus');
         statusEl.style.display = 'block';
-        statusEl.innerText = "🎧 正在載入並播放經咒學習中...（聽熟後可按右側「停止播放(自己唸)」）";
 
+        // 情況 A：Google Drive 雲端硬碟音檔
+        if (driveAudioUrl) {
+            statusEl.innerText = "☁️ 正在載入雲端硬碟經咒音檔...（聽熟後可按右側「停止播放(自己唸)」）";
+            driveAudio.src = driveAudioUrl;
+            driveAudio.play().then(() => {
+                isChantDrivePlaying = true;
+                statusEl.innerText = "🎧 正在播放雲端硬碟經咒音檔（自動循環中）...";
+            }).catch(err => {
+                console.error("Google Drive 音檔播放失敗:", err);
+                statusEl.innerText = "⚠️ 無法播放雲端音檔，請確認該檔案已開啟「知道連結的使用者」權限！";
+            });
+            return;
+        }
+
+        // 情況 B：YouTube 連結
+        statusEl.innerText = "🎧 正在載入並播放 YouTube 經咒學習中...（聽熟後可按右側「停止播放(自己唸)」）";
         if (!ytPlayer && ytApiReady) {
             ytPlayer = new YT.Player('ytAudioPlayer', {
                 height: '1',
@@ -2699,12 +2739,18 @@ resetToInitial();
         }
     }
 
-    // 2. 按下「停止播放／自己唸」：暫停 YT 並自動開始計時
+    // 2. 按下「停止播放／自己唸」：同時暫停 YT 與 Google Drive 並自動開始計時
     function switchToSelfChant() {
         if (ytPlayer && isChantYtPlaying) {
             ytPlayer.pauseVideo();
             isChantYtPlaying = false;
         }
+        const driveAudio = document.getElementById('driveAudioPlayer');
+        if (driveAudio && isChantDrivePlaying) {
+            driveAudio.pause();
+            isChantDrivePlaying = false;
+        }
+
         const statusEl = document.getElementById('chantYtStatus');
         statusEl.style.display = 'block';
         statusEl.innerText = "🙏 已切換為「自主持誦模式」，請點擊下方按鈕開始計數！";
@@ -2713,6 +2759,7 @@ resetToInitial();
             toggleChantTimer();
         }
     }
+
 
     // 3. 計時器開始／暫停
     function toggleChantTimer() {
@@ -2963,6 +3010,7 @@ window.addEventListener('DOMContentLoaded', () => {
 <!-- 隱藏版 YouTube 純背景音樂播放器 -->
 <div id="ytHiddenPlayerWrap" style="position: fixed; width: 1px; height: 1px; opacity: 0; pointer-events: none; overflow: hidden; z-index: -1;">
     <div id="ytAudioPlayer"></div>
+    <audio id="driveAudioPlayer" loop preload="none"></audio>
 </div>
 </body>
 </html>
