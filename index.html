@@ -1184,7 +1184,7 @@
             </div>
         </div>
     </div>
-        <!-- ✨ 分頁 7：唸佛計數與梵音學習 -->
+        <!-- ✨ 分頁 7：唸佛計數與經咒學習 -->
     <div id="page-chant" class="page-section" style="display: none;">
                <div class="card chant-card">
             <div class="card-header">
@@ -1212,12 +1212,12 @@
                     <input type="text" id="chantNameInput" class="chant-input" placeholder="例如：大悲咒、心經、南無阿彌陀佛" value="南無阿彌陀佛">
                 </div>
                 <div>
-                    <label style="font-size: 0.84rem; font-weight: 700; color: #92400e;">🎧 梵音學習 YouTube 連結（可選填）：</label>
+                    <label style="font-size: 0.84rem; font-weight: 700; color: #92400e;">🎧 經咒學習 YouTube 連結（可選填）：</label>
                     <input type="text" id="chantYtUrlInput" class="chant-input" placeholder="貼上 YouTube 唸誦學習網址...">
                 </div>
                 <div>
                     <div style="display: flex; justify-content: space-between; align-items: center;">
-                        <label style="font-size: 0.84rem; font-weight: 700; color: #92400e;">🌸 本次功德迴向文（可自由修改）：</label>
+                        <label style="font-size: 0.84rem; font-weight: 700; color: #92400e;">🌸 功德迴向(可自由修改)：</label>
                         <button type="button" onclick="saveCurrentAsChantPreset()" style="background: #fef3c7; border: 1px solid #f59e0b; color: #92400e; padding: 3px 9px; border-radius: 10px; font-size: 0.76rem; font-weight: 700; cursor: pointer;">
                             ➕ 存為常用經咒
                         </button>
@@ -1227,10 +1227,10 @@
 
                 <div style="display: flex; gap: 8px; margin-top: 2px;">
                     <button type="button" id="btnChantListen" class="action-btn" style="background: linear-gradient(135deg, #0ea5e9 0%, #0284c7 100%); padding: 10px; font-size: 0.88rem; flex: 1;" onclick="startChantYtListen()">
-                        🎧 聽取梵音學習
+                        🎧 聽取經咒學習
                     </button>
                     <button type="button" id="btnChantSelf" class="action-btn" style="background: linear-gradient(135deg, #d97706 0%, #b45309 100%); padding: 10px; font-size: 0.88rem; flex: 1;" onclick="switchToSelfChant()">
-                        🙏 停止播放／自己唸
+                        🙏 停止播放(自己唸)
                     </button>
                 </div>
                 <div id="chantYtStatus" style="font-size: 0.82rem; color: #b45309; text-align: center; display: none;"></div>
@@ -2662,7 +2662,7 @@ resetToInitial();
         if (savedDedication) document.getElementById('chantDedicationInput').value = savedDedication;
     }
 
-    // 1. 按下「聽取梵音學習」：播放 YouTube 聲音
+    // 1. 按下「聽取經咒學習」：播放 YouTube 聲音
     function startChantYtListen() {
         const urlInput = document.getElementById('chantYtUrlInput').value.trim();
         const videoId = extractYouTubeVideoId(urlInput);
@@ -2678,7 +2678,7 @@ resetToInitial();
 
         const statusEl = document.getElementById('chantYtStatus');
         statusEl.style.display = 'block';
-        statusEl.innerText = "🎧 正在載入並播放梵音學習中...（聽熟後可按右側「停止播放／自己唸」）";
+        statusEl.innerText = "🎧 正在載入並播放經咒學習中...（聽熟後可按右側「停止播放(自己唸)」）";
 
         if (!ytPlayer && ytApiReady) {
             ytPlayer = new YT.Player('ytAudioPlayer', {
