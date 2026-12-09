@@ -1178,6 +1178,21 @@
                     • 提醒範例：「明天下午3點提醒我開會」、「今晚8點吃藥」<br>
                     • 感恩範例：「今天天氣微風吹拂好舒服，心裡充滿感謝！」
                 </div>
+<!-- ✨ 自訂記帳分類管理區塊 -->
+<div style="background: #f8fafc; border: 1px solid #e2e8f0; padding: 14px; border-radius: 16px;">
+    <div style="font-weight: 800; color: #1e3a8a; margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center;">
+        <span>🏷️ 記帳分類管理（可自訂關鍵字）</span>
+        <button type="button" onclick="openCategoryModal()" style="background: #3b82f6; color: white; border: none; padding: 4px 10px; border-radius: 10px; font-size: 0.8rem; font-weight: 700; cursor: pointer;">
+            ➕ 新增分類
+        </button>
+    </div>
+    <p style="font-size: 0.8rem; color: #64748b; margin-bottom: 10px;">
+        語音記帳時會根據關鍵字自動歸類，並同步寫入 Google 試算表「分類」欄位。
+    </p>
+    <div id="settings-category-list" style="display: flex; flex-direction: column; gap: 8px;">
+        <span style="font-size: 0.85rem; color: #94a3b8;">正在載入分類設定...</span>
+    </div>
+</div>
                 <button class="action-btn" onclick="forceSyncAll()">
                     <i class="fa-solid fa-cloud-arrow-down"></i> 立即同步雲端試算表資料
                 </button>
@@ -1365,7 +1380,7 @@
             <button class="modal-close" onclick="closeChantCompleteModal()">✕</button>
         </div>
         <div id="modalChantSummary" style="font-size: 0.92rem; color: #78350f; font-weight: 700; background: rgba(255,255,255,0.8); padding: 10px 12px; border-radius: 12px;"></div>
-        <div style="font-size: 0.84rem; font-weight: 700; color: #b45309;">🔊 現在為您恭讀迴向：</div>
+        <div style="font-size: 0.84rem; font-weight: 700; color: #b45309;">🔊 為您恭讀迴向：</div>
         <div id="modalChantDedicationText" style="font-size: 1.02rem; color: #451a03; line-height: 1.7; white-space: pre-wrap; background: #ffffff; padding: 14px; border-radius: 16px; border: 1px solid #fcd34d;"></div>
         <div style="display: flex; gap: 10px;">
             <button type="button" class="action-btn" style="background: #d97706; flex: 1;" onclick="replayChantDedication()">
@@ -1379,7 +1394,7 @@
 </div>
 
 <script>
-    const GAS_WEB_APP_URL = "https://script.google.com/macros/s/AKfycbyT5v_iGzlCgVsmGmMl2iljAeu0GuoAK7Vf_yrY-Vp4sxa5su8qMkMuCKRMu0CcyFZxIw/exec";     
+    const GAS_WEB_APP_URL = "https://script.google.com/macros/s/AKfycbzyTmZ8MdCc0-RQZbWaKba2jQ055IemeXxdcm3wbGr8CU8L1_Z4tmJ8Im_lYL9EpeJqew/exec";     
     const micWrapper = document.getElementById('micWrapper');
     const micButton = document.getElementById('micButton');
     const statusText = document.getElementById('status');
@@ -1462,7 +1477,9 @@
         if (tabName === 'chant') {
             fetchChantStats();
         }
-
+        if (tabName === 'settings') {
+            fetchCategories();
+        }
     }
 
     function switchTabByName(tabName) {
@@ -1983,6 +2000,7 @@ function closeFullscreenVision() {
                 document.getElementById('month-total').innerText = '$' + Number(monthTotal).toLocaleString();
                 document.getElementById('year-total').innerText = '$' + Number(yearTotal).toLocaleString();
 
+                                // 動態組合預設與自訂分類的顏色對照表
                 const colorPalette = {
                     '餐飲': '#3b82f6',
                     '交通': '#10b981',
@@ -1991,6 +2009,11 @@ function closeFullscreenVision() {
                     '醫療': '#8b5cf6',
                     '其他': '#94a3b8'
                 };
+                userCategories.forEach(c => {
+                    if (c.name && c.color) {
+                        colorPalette[c.name] = c.color;
+                    }
+                });
 
                 const labels = [];
                 const values = [];
@@ -2358,46 +2381,79 @@ pendingData = { mode: 'expense', content: content || "日常花費", amount: amo
 else if (hasGratitudeKeyword && !hasReminderKeyword && !timeMatch && !dateMatch) {
 pendingData = { mode: 'gratitude', content: text.trim(), rawText: text };
 }
-else if (hasReminderKeyword || dateMatch || timeMatch || hasRelativeTime) {
-let now = new Date();
-let dateStr = now.getFullYear() + "-" + String(now.getMonth() + 1).padStart(2, '0') + "-" + String(now.getDate()).padStart(2, '0');
-let timeStr = "09:00";
-if (dateMatch) {
-const currentYear = now.getFullYear();
-dateStr = currentYear + "-" + dateMatch.slice(1, 2).pop().padStart(2, '0') + "-" + dateMatch.slice(2, 3).pop().padStart(2, '0');
-} else if (/明天|明日/.test(text)) {
-const tomorrow = new Date(now);
-tomorrow.setDate(tomorrow.getDate() + 1);
-dateStr = tomorrow.getFullYear() + "-" + String(tomorrow.getMonth() + 1).padStart(2, '0') + "-" + String(tomorrow.getDate()).padStart(2, '0');
-} else if (/後天/.test(text)) {
-const dayAfter = new Date(now);
-dayAfter.setDate(dayAfter.getDate() + 2);
-dateStr = dayAfter.getFullYear() + "-" + String(dayAfter.getMonth() + 1).padStart(2, '0') + "-" + String(dayAfter.getDate()).padStart(2, '0');
-}
-if (timeMatch) {
-let hour = parseInt(timeMatch.slice(1, 2).pop(), 10);
-let minute = "00";
-const mPart = timeMatch.slice(2, 3).pop();
-if (mPart) {
-minute = (mPart === "半") ? "30" : mPart.padStart(2, '0');
-}
-if ((/下午|晚上|晚間|pm|PM/.test(text)) && hour < 12) {
-hour += 12;
-} else if (/中午/.test(text) && hour < 11) {
-hour += 12;
-}
-timeStr = hour.toString().padStart(2, '0') + ":" + minute;
-}
-let cleanContent = text
-    .replace(/(\d+)月(\d+)[號日]?/g, "")
-    .replace(/(\d+)[點時](\d+|半)?分?/g, "")
-    .replace(/今天|今日|明天|明日|後天|早上|上午|中午|下午|晚上|晚間|半夜|凌晨|待會|等一下|稍後/g, "")
-    .replace(/請提醒我|提醒我|記得|幫我記|通知我/g, "")
-    .trim();
+else if (hasReminderKeyword || dateMatch || /(\d{1,2})\/(\d{1,2})/.test(text) || timeMatch || hasRelativeTime) {
+    let now = new Date();
+    let dateStr = now.getFullYear() + "-" + String(now.getMonth() + 1).padStart(2, '0') + "-" + String(now.getDate()).padStart(2, '0');
+    
+    // 支援「12月9日」或語音辨識常見的「12/9」格式
+    const slashDateMatch = text.match(/(\d{1,2})\/(\d{1,2})/);
+    let usedDateRegex = null;
 
-if (!cleanContent) cleanContent = text;
-pendingData = { mode: 'reminder', content: cleanContent, date: dateStr, time: timeStr, rawText: text };
+    if (dateMatch) {
+        const currentYear = now.getFullYear();
+        dateStr = currentYear + "-" + dateMatch[1].padStart(2, '0') + "-" + dateMatch[2].padStart(2, '0');
+        usedDateRegex = /(\d+)月(\d+)[號日]?/; // 不加 g，只刪除第一個提醒日期
+    } else if (slashDateMatch) {
+        const currentYear = now.getFullYear();
+        dateStr = currentYear + "-" + slashDateMatch[1].padStart(2, '0') + "-" + slashDateMatch[2].padStart(2, '0');
+        usedDateRegex = /(\d{1,2})\/(\d{1,2})/; // 不加 g，保留後面的 12/21
+    } else if (/明天|明日/.test(text)) {
+        const tomorrow = new Date(now);
+        tomorrow.setDate(tomorrow.getDate() + 1);
+        dateStr = tomorrow.getFullYear() + "-" + String(tomorrow.getMonth() + 1).padStart(2, '0') + "-" + String(tomorrow.getDate()).padStart(2, '0');
+    } else if (/後天/.test(text)) {
+        const dayAfter = new Date(now);
+        dayAfter.setDate(dayAfter.getDate() + 2);
+        dateStr = dayAfter.getFullYear() + "-" + String(dayAfter.getMonth() + 1).padStart(2, '0') + "-" + String(dayAfter.getDate()).padStart(2, '0');
+    }
+
+    // 智慧判斷時間：有說幾點就用該時間；沒說幾點則依時段給合理預設（預設早上 08:00）
+    let timeStr = "08:00";
+    let isDefaultTime = false;
+
+    if (timeMatch) {
+        let hour = parseInt(timeMatch[1], 10);
+        let minute = "00";
+        const mPart = timeMatch[2];
+        if (mPart) {
+            minute = (mPart === "半") ? "30" : mPart.padStart(2, '0');
+        }
+        if ((/下午|晚上|晚間|pm|PM/.test(text)) && hour < 12) {
+            hour += 12;
+        } else if (/中午/.test(text) && hour < 11) {
+            hour += 12;
+        }
+        timeStr = hour.toString().padStart(2, '0') + ":" + minute;
+    } else {
+        isDefaultTime = true;
+        if (/早上|上午/.test(text)) timeStr = "09:00";
+        else if (/中午/.test(text)) timeStr = "12:00";
+        else if (/下午/.test(text)) timeStr = "14:00";
+        else if (/晚上|晚間/.test(text)) timeStr = "19:00";
+        else timeStr = "08:00"; // 完全沒指定時間時，預設早上 8 點發送當日提醒
+    }
+
+    let cleanContent = text;
+    if (usedDateRegex) {
+        cleanContent = cleanContent.replace(usedDateRegex, ""); // 僅移除開頭觸發的日期，保留「預約12/21長照車」
+    }
+    cleanContent = cleanContent
+        .replace(/(\d+)[點時](\d+|半)?分?/, "") // 僅移除第一個時間
+        .replace(/今天|今日|明天|明日|後天|早上|上午|中午|下午|晚上|晚間|半夜|凌晨|待會|等一下|稍後/, "")
+        .replace(/請提醒我|提醒我|記得|幫我記|通知我/g, "")
+        .trim();
+
+    if (!cleanContent) cleanContent = text;
+    pendingData = { 
+        mode: 'reminder', 
+        content: cleanContent, 
+        date: dateStr, 
+        time: timeStr, 
+        isDefaultTime: isDefaultTime,
+        rawText: text 
+    };
 }
+
 if (pendingData) {
 savedPendingData = pendingData;
 isConfirmStage = true;
@@ -2421,7 +2477,8 @@ let period = h24 < 6 ? "凌晨" : (h24 < 12 ? "早上" : (h24 === 12 ? "中午" 
 let h12 = h24 % 12 || 12;
 let mSpoken = mNum === 0 ? "整" : (mNum === 30 ? "半" : mNum + "分");
 const spokenTime = period + h12 + "點" + mSpoken;
-askMsg = "確認提醒：" + spokenDate + " " + spokenTime + "，" + pendingData.content + "，對嗎？";
+const timeNote = pendingData.isDefaultTime ? "（未指定時間，預設為" + spokenTime + "）" : spokenTime;
+askMsg = "確認提醒：" + spokenDate + " " + timeNote + "，" + pendingData.content + "，對嗎？";
 }
 resultText.innerText = "🤖 " + askMsg;
 speak(askMsg, () => {
@@ -2956,7 +3013,120 @@ resetToInitial();
         }
     }
 
-      
+    // ==================== 🏷️ 自訂記帳分類管理邏輯（貼在這裡！） ====================
+    const DEFAULT_CATEGORIES = [
+        { name: '醫療', keywords: '看病, 醫生, 診所, 醫院, 藥, 掛號, 牙醫, 保健, 維他命, 疫苗, 流感', color: '#8b5cf6' },
+        { name: '餐飲', keywords: '吃, 飯, 麵, 粥, 便當, 早餐, 午餐, 晚餐, 宵夜, 飲料, 咖啡, 手搖, 水, 超商, 全聯, 水果, 點心, 麵包, 菜, 肉, 魚', color: '#3b82f6' },
+        { name: '交通', keywords: '車, 捷運, 公車, 高鐵, 台鐵, 火車, 計程車, uber, 加油, 停車, 悠遊卡, 修車', color: '#10b981' },
+        { name: '娛樂', keywords: '電影, 唱歌, ktv, 遊戲, 旅遊, 飯店, 門票, 展覽, 書', color: '#ec4899' },
+        { name: '購物', keywords: '買, 衣, 褲, 鞋, 包, 化妝品, 保養品, 網購, 蝦皮, 日用品, 衛生紙', color: '#f59e0b' },
+        { name: '其他', keywords: '', color: '#94a3b8' }
+    ];
+    let userCategories = [...DEFAULT_CATEGORIES];
+
+    async function fetchCategories() {
+        try {
+            const res = await fetch(`${GAS_WEB_APP_URL}?action=getCategories`);
+            const json = await res.json();
+            if (json.status === 'success' && Array.isArray(json.data) && json.data.length > 0) {
+                userCategories = json.data;
+                localStorage.setItem('ai_user_categories_v1', JSON.stringify(userCategories));
+            }
+        } catch (e) {
+            const cached = localStorage.getItem('ai_user_categories_v1');
+            if (cached) userCategories = JSON.parse(cached);
+        }
+        renderSettingsCategories();
+    }
+
+    function renderSettingsCategories() {
+        const container = document.getElementById('settings-category-list');
+        if (!container) return;
+        let html = '';
+        userCategories.forEach((cat, idx) => {
+            const isOther = cat.name === '其他';
+            html += `
+                <div style="background: white; border: 1px solid #cbd5e1; border-radius: 12px; padding: 10px 12px; display: flex; justify-content: space-between; align-items: center; gap: 8px;">
+                    <div style="flex: 1; min-width: 0;">
+                        <div style="font-weight: 800; color: #1e3a8a; font-size: 0.92rem;">
+                            <span style="display:inline-block; width:10px; height:10px; border-radius:50%; background:${cat.color || '#3b82f6'}; margin-right:6px;"></span>
+                            ${escapeHtml(cat.name)}
+                        </div>
+                        <div style="font-size: 0.78rem; color: #64748b; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+                            關鍵字：${escapeHtml(cat.keywords || '（預設兜底分類）')}
+                        </div>
+                    </div>
+                    ${!isOther ? `
+                    <div style="display: flex; gap: 6px;">
+                        <button type="button" onclick="openCategoryModal(${idx})" style="background: #eff6ff; border: 1px solid #bfdbfe; color: #2563eb; padding: 4px 8px; border-radius: 8px; font-size: 0.78rem; cursor: pointer;">編輯</button>
+                        <button type="button" onclick="deleteCategoryItem(${idx})" style="background: #fef2f2; border: 1px solid #fecaca; color: #dc2626; padding: 4px 8px; border-radius: 8px; font-size: 0.78rem; cursor: pointer;">刪除</button>
+                    </div>` : ''}
+                </div>
+            `;
+        });
+        container.innerHTML = html;
+    }
+
+    function openCategoryModal(idx = -1) {
+        document.getElementById('editCatIndex').value = idx;
+        if (idx >= 0 && userCategories[idx]) {
+            document.getElementById('catModalTitle').innerText = '✏️ 編輯記帳分類';
+            document.getElementById('catNameInput').value = userCategories[idx].name;
+            document.getElementById('catKeywordsInput').value = userCategories[idx].keywords;
+        } else {
+            document.getElementById('catModalTitle').innerText = '🏷️ 新增記帳分類';
+            document.getElementById('catNameInput').value = '';
+            document.getElementById('catKeywordsInput').value = '';
+        }
+        document.getElementById('categoryEditModal').style.display = 'flex';
+    }
+
+    function saveCategoryItem() {
+        const idx = parseInt(document.getElementById('editCatIndex').value, 10);
+        const name = document.getElementById('catNameInput').value.trim();
+        const keywords = document.getElementById('catKeywordsInput').value.trim();
+        if (!name) { alert("請輸入分類名稱！"); return; }
+
+        const extraColors = ['#06b6d4', '#84cc16', '#f97316', '#6366f1', '#14b8a6', '#e11d48'];
+        const randomColor = extraColors[userCategories.length % extraColors.length];
+
+        if (idx >= 0) {
+            userCategories[idx].name = name;
+            userCategories[idx].keywords = keywords;
+        } else {
+            const otherIdx = userCategories.findIndex(c => c.name === '其他');
+            const newObj = { name, keywords, color: randomColor };
+            if (otherIdx >= 0) userCategories.splice(otherIdx, 0, newObj);
+            else userCategories.push(newObj);
+        }
+
+        syncCategoriesToCloud();
+        closeModal('categoryEditModal');
+    }
+
+    function deleteCategoryItem(idx) {
+        const target = userCategories[idx];
+        if (!target) return;
+        if (!confirm(`確定要刪除「${target.name}」分類嗎？\n（已寫入試算表的舊紀錄不會受影響）`)) return;
+        userCategories.splice(idx, 1);
+        syncCategoriesToCloud();
+    }
+
+    function syncCategoriesToCloud() {
+        localStorage.setItem('ai_user_categories_v1', JSON.stringify(userCategories));
+        renderSettingsCategories();
+        fetch(GAS_WEB_APP_URL, {
+            method: 'POST',
+            mode: 'no-cors',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                mode: 'saveCategories',
+                categories: userCategories
+            })
+        });
+    }
+    // =========================================================================
+
 window.addEventListener('DOMContentLoaded', () => {
     loadChantPresets();
     loadSavedChantPrefs();
@@ -2964,7 +3134,9 @@ window.addEventListener('DOMContentLoaded', () => {
     fetchAndRenderTodos();
     fetchSoulData();
     fetchChantStats();
+    fetchCategories(); // ⬅️ 順便在這裡加上這一行，開網頁就自動載入分類！
 });
+
 
 </script>
 <!-- ✨ 全螢幕高清願景板與 369 沉浸練習視窗 -->
@@ -3015,5 +3187,25 @@ window.addEventListener('DOMContentLoaded', () => {
     <div id="ytAudioPlayer"></div>
     <audio id="driveAudioPlayer" loop preload="none"></audio>
 </div>
+<!-- 彈出視窗 4：新增/編輯記帳分類 -->
+<div class="modal-backdrop" id="categoryEditModal" onclick="closeModal('categoryEditModal')">
+    <div class="modal-card" onclick="event.stopPropagation()">
+        <div class="modal-title">
+            <span id="catModalTitle">🏷️ 新增記帳分類</span>
+            <button class="modal-close" onclick="closeModal('categoryEditModal')">✕</button>
+        </div>
+        <input type="hidden" id="editCatIndex" value="-1">
+        <div>
+            <label style="font-size: 0.88rem; font-weight: 700; color: #1e3a8a;">1. 分類名稱：</label>
+            <input type="text" id="catNameInput" class="chant-input" placeholder="例如：孝親、寵物、水電費">
+        </div>
+        <div>
+            <label style="font-size: 0.88rem; font-weight: 700; color: #1e3a8a;">2. 自動識別關鍵字（用逗號分隔）：</label>
+            <textarea id="catKeywordsInput" class="wish-textarea" style="min-height: 75px;" placeholder="例如：飼料, 貓砂, 寵物美容, 獸醫"></textarea>
+        </div>
+        <button type="button" class="action-btn" id="saveCatBtn" onclick="saveCategoryItem()">💾 儲存分類設定</button>
+    </div>
+</div>
+
 </body>
 </html>
