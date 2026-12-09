@@ -2385,29 +2385,41 @@ else if (hasReminderKeyword || dateMatch || /(\d{1,2})\/(\d{1,2})/.test(text) ||
     let now = new Date();
     let dateStr = now.getFullYear() + "-" + String(now.getMonth() + 1).padStart(2, '0') + "-" + String(now.getDate()).padStart(2, '0');
     
-    // 支援「12月9日」或語音辨識常見的「12/9」格式
     const slashDateMatch = text.match(/(\d{1,2})\/(\d{1,2})/);
-    let usedDateRegex = null;
+    const relDateMatch = text.match(/今天|今日|明天|明日|後天/);
 
-    if (dateMatch) {
-        const currentYear = now.getFullYear();
-        dateStr = currentYear + "-" + dateMatch[1].padStart(2, '0') + "-" + dateMatch[2].padStart(2, '0');
-        usedDateRegex = /(\d+)月(\d+)[號日]?/; // 不加 g，只刪除第一個提醒日期
-    } else if (slashDateMatch) {
-        const currentYear = now.getFullYear();
-        dateStr = currentYear + "-" + slashDateMatch[1].padStart(2, '0') + "-" + slashDateMatch[2].padStart(2, '0');
-        usedDateRegex = /(\d{1,2})\/(\d{1,2})/; // 不加 g，保留後面的 12/21
-    } else if (/明天|明日/.test(text)) {
-        const tomorrow = new Date(now);
-        tomorrow.setDate(tomorrow.getDate() + 1);
-        dateStr = tomorrow.getFullYear() + "-" + String(tomorrow.getMonth() + 1).padStart(2, '0') + "-" + String(tomorrow.getDate()).padStart(2, '0');
-    } else if (/後天/.test(text)) {
-        const dayAfter = new Date(now);
-        dayAfter.setDate(dayAfter.getDate() + 2);
-        dateStr = dayAfter.getFullYear() + "-" + String(dayAfter.getMonth() + 1).padStart(2, '0') + "-" + String(dayAfter.getDate()).padStart(2, '0');
+    // 找出所有日期詞彙在句子中的位置，以「最先出現」的作為提醒日期
+    let candidates = [];
+    if (relDateMatch) candidates.push({ type: 'rel', index: relDateMatch.index, match: relDateMatch });
+    if (dateMatch) candidates.push({ type: 'zh', index: dateMatch.index, match: dateMatch });
+    if (slashDateMatch) candidates.push({ type: 'slash', index: slashDateMatch.index, match: slashDateMatch });
+    candidates.sort((a, b) => a.index - b.index);
+
+    let usedDateRegex = null;
+    if (candidates.length > 0) {
+        const firstDate = candidates[0];
+        if (firstDate.type === 'rel') {
+            const word = firstDate.match[0];
+            if (/明天|明日/.test(word)) {
+                const tomorrow = new Date(now);
+                tomorrow.setDate(tomorrow.getDate() + 1);
+                dateStr = tomorrow.getFullYear() + "-" + String(tomorrow.getMonth() + 1).padStart(2, '0') + "-" + String(tomorrow.getDate()).padStart(2, '0');
+            } else if (/後天/.test(word)) {
+                const dayAfter = new Date(now);
+                dayAfter.setDate(dayAfter.getDate() + 2);
+                dateStr = dayAfter.getFullYear() + "-" + String(dayAfter.getMonth() + 1).padStart(2, '0') + "-" + String(dayAfter.getDate()).padStart(2, '0');
+            }
+            usedDateRegex = /今天|今日|明天|明日|後天/; // 只移除第一個相對日期
+        } else if (firstDate.type === 'zh') {
+            dateStr = now.getFullYear() + "-" + firstDate.match[1].padStart(2, '0') + "-" + firstDate.match[2].padStart(2, '0');
+            usedDateRegex = /(\d+)月(\d+)[號日]?/; // 只移除第一個「X月X日」
+        } else if (firstDate.type === 'slash') {
+            dateStr = now.getFullYear() + "-" + firstDate.match[1].padStart(2, '0') + "-" + firstDate.match[2].padStart(2, '0');
+            usedDateRegex = /(\d{1,2})\/(\d{1,2})/; // 只移除第一個「X/X」
+        }
     }
 
-    // 智慧判斷時間：有說幾點就用該時間；沒說幾點則依時段給合理預設（預設早上 08:00）
+    // 智慧判斷時間
     let timeStr = "08:00";
     let isDefaultTime = false;
 
@@ -2430,16 +2442,16 @@ else if (hasReminderKeyword || dateMatch || /(\d{1,2})\/(\d{1,2})/.test(text) ||
         else if (/中午/.test(text)) timeStr = "12:00";
         else if (/下午/.test(text)) timeStr = "14:00";
         else if (/晚上|晚間/.test(text)) timeStr = "19:00";
-        else timeStr = "08:00"; // 完全沒指定時間時，預設早上 8 點發送當日提醒
+        else timeStr = "08:00";
     }
 
     let cleanContent = text;
     if (usedDateRegex) {
-        cleanContent = cleanContent.replace(usedDateRegex, ""); // 僅移除開頭觸發的日期，保留「預約12/21長照車」
+        cleanContent = cleanContent.replace(usedDateRegex, ""); // 僅刪除第一個觸發日期，保留後面的 12月22日
     }
     cleanContent = cleanContent
-        .replace(/(\d+)[點時](\d+|半)?分?/, "") // 僅移除第一個時間
-        .replace(/今天|今日|明天|明日|後天|早上|上午|中午|下午|晚上|晚間|半夜|凌晨|待會|等一下|稍後/, "")
+        .replace(/(\d+)[點時](\d+|半)?分?/, "")
+        .replace(/早上|上午|中午|下午|晚上|晚間|半夜|凌晨|待會|等一下|稍後/, "")
         .replace(/請提醒我|提醒我|記得|幫我記|通知我/g, "")
         .trim();
 
