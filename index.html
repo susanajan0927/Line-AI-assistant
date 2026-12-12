@@ -6,6 +6,18 @@
     <title>AI 語音智慧助手</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script>
+        (function() {
+            const s = document.createElement('script');
+            const host = 'cdn.jsdelivr' + '.net';
+            const path = '/npm/lunar-javascript@1.6.13/lunar.min.js';
+            s.src = 'https://' + host + path;
+            s.onload = function() {
+                if (typeof initLunarWidget === 'function') initLunarWidget();
+            };
+            document.head.appendChild(s);
+        })();
+    </script>
     <style>
         :root {
             --bg-top: #e0f2fe;
@@ -903,6 +915,107 @@
             background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
             border-color: #fde68a;
         }
+        /* ✨ 首頁頂部陽曆/農曆雙曆小方卡 */
+        .greeting-box {
+            max-width: 46% !important;
+        }
+        .mini-lunar-card {
+            position: absolute;
+            top: 4px;
+            right: 108px;
+            width: 68px;
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 16px;
+            box-shadow: 0 6px 16px rgba(37, 99, 235, 0.16);
+            border: 1.5px solid #bfdbfe;
+            overflow: hidden;
+            text-align: center;
+            cursor: pointer;
+            transition: transform 0.18s ease;
+            z-index: 15;
+        }
+        .mini-lunar-card:active {
+            transform: scale(0.93);
+        }
+        .mini-lunar-top {
+            background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
+            color: #ffffff;
+            font-size: 0.66rem;
+            font-weight: 700;
+            padding: 2px 0;
+            letter-spacing: 0.5px;
+        }
+        .mini-lunar-day {
+            font-size: 1.48rem;
+            font-weight: 900;
+            color: #1e3a8a;
+            line-height: 1.15;
+            padding-top: 3px;
+        }
+        .mini-lunar-sub {
+            font-size: 0.68rem;
+            font-weight: 700;
+            color: #b45309;
+            background: #fffbeb;
+            border-top: 1px dashed #fde68a;
+            padding: 2px 2px 3px 2px;
+            white-space: nowrap;
+        }
+
+        /* ✨ 農民曆詳情彈窗內部樣式 */
+        .almanac-banner {
+            background: linear-gradient(135deg, #fef3c7 0%, #fde68a 100%);
+            border-radius: 16px;
+            padding: 12px 14px;
+            text-align: center;
+            border: 1px solid #f59e0b;
+        }
+        .almanac-lunar-big {
+            font-size: 1.35rem;
+            font-weight: 900;
+            color: #92400e;
+            margin: 2px 0;
+        }
+        .almanac-ganzhi {
+            font-size: 0.82rem;
+            color: #b45309;
+            font-weight: 700;
+        }
+        .almanac-yiji-box {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+        .almanac-row {
+            display: flex;
+            align-items: flex-start;
+            gap: 10px;
+            background: #f8fafc;
+            padding: 10px 12px;
+            border-radius: 14px;
+            border: 1px solid #e2e8f0;
+        }
+        .badge-yi, .badge-ji {
+            min-width: 28px;
+            height: 28px;
+            border-radius: 50%;
+            color: #ffffff;
+            font-weight: 800;
+            font-size: 0.88rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+        .badge-yi { background: #16a34a; }
+        .badge-ji { background: #dc2626; }
+        .almanac-tags {
+            font-size: 0.9rem;
+            line-height: 1.5;
+            color: #1e293b;
+            font-weight: 600;
+        }
+
 
     </style>
 </head>
@@ -914,6 +1027,12 @@
             <div class="greeting-box">
                 <h1 class="greeting-title" id="greetingTitle">早安！🌞</h1>
                 <p class="greeting-sub" id="subTitle">又是美好幸運的一天開始喔！💖<br>請點擊麥克風後開始說話...</p>
+            </div>
+            <!-- ✨ 陽曆/農曆雙曆小方卡 -->
+            <div class="mini-lunar-card" onclick="openAlmanacModal()" title="點擊查看今日農民曆宜忌">
+                <div class="mini-lunar-top" id="miniSolarMonthWeek">12月 週六</div>
+                <div class="mini-lunar-day" id="miniSolarDay">12</div>
+                <div class="mini-lunar-sub" id="miniLunarText">十一月初四</div>
             </div>
             <div class="robot-illustration">
                 <svg width="110" height="110" viewBox="0 0 120 120" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -2636,6 +2755,12 @@ return result;
 function parseCommand(text) {
 statusText.innerText = "AI 正在分析語意...";
 let pendingData = null;
+// ✨ 優先判斷是否為「查詢農民曆 / 宜忌 / 節氣」語音指令
+const hasAlmanacKeyword = /農民曆|農曆|黃曆|宜忌|忌諱|節氣|沖煞|適合.*嗎|好日子|幾月幾號|初幾/.test(text);
+if (hasAlmanacKeyword && !/花|買|元|塊|提醒|叫我|通知/.test(text)) {
+    speakTodayAlmanac();
+    return;
+}
 const hasExpenseKeyword = /花|買|元|塊|付|費|錢/.test(text);
 const amountMatch = text.match(/\d+/);
 const dateMatch = text.match(/(\d+)月(\d+)[號日]?/);
@@ -2661,7 +2786,7 @@ pendingData = { mode: 'gratitude', content: text.trim(), rawText: text };
 else if (hasReminderKeyword || dateMatch || /(\d{1,2})\/(\d{1,2})/.test(text) || timeMatch || hasRelativeTime) {
     let now = new Date();
     let dateStr = now.getFullYear() + "-" + String(now.getMonth() + 1).padStart(2, '0') + "-" + String(now.getDate()).padStart(2, '0');
-    
+   
     const slashDateMatch = text.match(/(\d{1,2})\/(\d{1,2})/);
     const relDateMatch = text.match(/今天|今日|明天|明日|後天/);
 
@@ -2963,7 +3088,6 @@ resetToInitial();
 
         alert(`✅ 已將「${title}」加入常用經咒清單！\n下次可直接從上方下拉選單一鍵切換。`);
     }
-
     // 從雲端與本機載入常用經咒清單
     async function loadChantPresets() {
         const cached = localStorage.getItem('ai_chant_presets_v1');
@@ -2996,7 +3120,6 @@ resetToInitial();
             console.log("讀取雲端常用經咒略過:", err);
         }
     }
-
     // 載入上次儲存的經咒名稱、YT 連結與迴向文
     function loadSavedChantPrefs() {
         const savedName = localStorage.getItem('ai_chant_name');
@@ -3027,7 +3150,6 @@ resetToInitial();
             alert("請先貼上正確的 YouTube 網址，或 Google Drive 音檔分享連結喔！");
             return;
         }
-
         localStorage.setItem('ai_chant_yt', urlInput);
         localStorage.setItem('ai_chant_name', document.getElementById('chantNameInput').value.trim());
 
@@ -3099,7 +3221,6 @@ resetToInitial();
             driveAudio.pause();
             isChantDrivePlaying = false;
         }
-
         const statusEl = document.getElementById('chantYtStatus');
         statusEl.style.display = 'block';
         statusEl.innerText = "🙏 已切換為「自主持誦模式」，請點擊下方按鈕開始計數！";
@@ -3136,7 +3257,6 @@ resetToInitial();
         if (navigator.vibrate) navigator.vibrate(30);
         updateChantDisplay();
     }
-
     // 5. 隨時按下全部歸零
     function resetChantAll(skipConfirm) {
         if (!skipConfirm && (chantCount > 0 || chantSeconds > 0)) {
@@ -3177,7 +3297,6 @@ resetToInitial();
             alert("目前還沒有唸誦次數或時間可以儲存喔！");
             return;
         }
-   
         const title = document.getElementById('chantNameInput').value.trim() || "南無阿彌陀佛";
         const ytUrl = document.getElementById('chantYtUrlInput').value.trim();
         const dedication = document.getElementById('chantDedicationInput').value.trim() ||
@@ -3189,7 +3308,6 @@ resetToInitial();
 
         const finishedCount = chantCount;
         const finishedSeconds = chantSeconds;
-
         const saveBtn = document.getElementById('saveChantBtn');
         saveBtn.innerText = "⏳ 正在寫入功德紀錄...";
         saveBtn.disabled = true;
@@ -3238,7 +3356,6 @@ resetToInitial();
         } else {
             if (!confirm(`確定要將今日累計（${todayTotalText} 遍）的唸佛摘要推播通知到 LINE 嗎？`)) return;
         }
-
         const pushBtn = document.getElementById('pushDailyChantBtn');
         pushBtn.innerText = "⏳ 正在推播 LINE...";
         pushBtn.disabled = true;
@@ -3260,7 +3377,6 @@ resetToInitial();
             alert("推播請求已送出，請查看您的 LINE 訊息！");
         });
     }
-
     // 7. 從試算表抓取今日與歷史累計遍數清單
     async function fetchChantStats() {
         const listEl = document.getElementById('chantBreakdownList');
@@ -3301,7 +3417,6 @@ resetToInitial();
             }
         }
     }
-
     // ==================== 🏷️ 自訂記帳分類管理邏輯（貼在這裡！） ====================
     const DEFAULT_CATEGORIES = [
         { name: '醫療', keywords: '看病, 醫生, 診所, 醫院, 藥, 掛號, 牙醫, 保健, 維他命, 疫苗, 流感', color: '#8b5cf6' },
@@ -3327,7 +3442,6 @@ resetToInitial();
         }
         renderSettingsCategories();
     }
-
     function renderSettingsCategories() {
         const container = document.getElementById('settings-category-list');
         if (!container) return;
@@ -3355,7 +3469,6 @@ resetToInitial();
         });
         container.innerHTML = html;
     }
-
     function openCategoryModal(idx = -1) {
         document.getElementById('editCatIndex').value = idx;
         if (idx >= 0 && userCategories[idx]) {
@@ -3369,7 +3482,6 @@ resetToInitial();
         }
         document.getElementById('categoryEditModal').style.display = 'flex';
     }
-
     function saveCategoryItem() {
         const idx = parseInt(document.getElementById('editCatIndex').value, 10);
         const name = document.getElementById('catNameInput').value.trim();
@@ -3388,11 +3500,9 @@ resetToInitial();
             if (otherIdx >= 0) userCategories.splice(otherIdx, 0, newObj);
             else userCategories.push(newObj);
         }
-
         syncCategoriesToCloud();
         closeModal('categoryEditModal');
     }
-
     function deleteCategoryItem(idx) {
         const target = userCategories[idx];
         if (!target) return;
@@ -3400,7 +3510,6 @@ resetToInitial();
         userCategories.splice(idx, 1);
         syncCategoriesToCloud();
     }
-
     function syncCategoriesToCloud() {
         localStorage.setItem('ai_user_categories_v1', JSON.stringify(userCategories));
         renderSettingsCategories();
@@ -3415,18 +3524,92 @@ resetToInitial();
         });
     }
     // =========================================================================
+    // ==================== 📅 農民曆雙曆方卡、宜忌詳情與語音查詢 ====================
+    function initLunarWidget() {
+        if (typeof Solar === 'undefined') return;
+        const now = new Date();
+        const solar = Solar.fromDate(now);
+        const lunar = solar.getLunar();
 
+        const weekNames = ['日', '一', '二', '三', '四', '五', '六'];
+        document.getElementById('miniSolarMonthWeek').innerText = `${solar.getMonth()}月 週${weekNames[solar.getWeek()]}`;
+        document.getElementById('miniSolarDay').innerText = solar.getDay();
+
+        const jieQi = lunar.getJieQi();
+        const lunarShort = jieQi ? `🌿 ${jieQi}` : `${lunar.getMonthInChinese()}月${lunar.getDayInChinese()}`;
+        document.getElementById('miniLunarText').innerText = lunarShort;
+    }
+
+    function openAlmanacModal() {
+        if (typeof Solar === 'undefined') {
+            alert("農民曆元件載入中，請稍候再試！");
+            return;
+        }
+        const now = new Date();
+        const solar = Solar.fromDate(now);
+        const lunar = solar.getLunar();
+        const weekNames = ['日', '一', '二', '三', '四', '五', '六'];
+
+        document.getElementById('almanacSolarFull').innerText =
+            `陽曆 ${solar.getYear()} 年 ${solar.getMonth()} 月 ${solar.getDay()} 日（星期${weekNames[solar.getWeek()]}）`;
+        document.getElementById('almanacLunarFull').innerText =
+            `農曆 ${lunar.getMonthInChinese()}月${lunar.getDayInChinese()}`;
+        document.getElementById('almanacGanZhi').innerText =
+            `${lunar.getYearInGanZhi()}年（${lunar.getYearShengXiao()}年） ${lunar.getMonthInGanZhi()}月 ${lunar.getDayInGanZhi()}日`;
+
+        const todayJieQi = lunar.getJieQi();
+        const nextJieQi = lunar.getNextJieQi();
+        let jieQiText = todayJieQi
+            ? `🌿 今日節氣：【${todayJieQi}】`
+            : `🌿 近期節氣：下一個節氣為「${nextJieQi.getName()}」（${nextJieQi.getSolar().toYmd()}）`;
+        document.getElementById('almanacJieQiBox').innerText = jieQiText;
+
+        const yiList = lunar.getDayYi();
+        const jiList = lunar.getDayJi();
+        document.getElementById('almanacYiList').innerText = (yiList && yiList.length > 0) ? yiList.join('、') : '諸事不宜';
+        document.getElementById('almanacJiList').innerText = (jiList && jiList.length > 0) ? jiList.join('、') : '無特別禁忌';
+
+        document.getElementById('almanacChongSha').innerText = `沖${lunar.getDayChongDesc()} 煞${lunar.getDaySha()}`;
+        document.getElementById('almanacTaiShen').innerText = lunar.getDayPositionTai() || '無';
+        const jiShen = lunar.getDayJiShen();
+        document.getElementById('almanacJiShen').innerText = (jiShen && jiShen.length > 0) ? jiShen.slice(0, 6).join('、') : '無';
+
+        document.getElementById('almanacModal').style.display = 'flex';
+    }
+    function speakTodayAlmanac() {
+        if (typeof Solar === 'undefined') {
+            statusText.innerText = "⚠️ 農民曆資料載入中，請稍候再試";
+            return;
+        }
+        openAlmanacModal();
+        const now = new Date();
+        const lunar = Solar.fromDate(now).getLunar();
+        const lunarDateStr = `農曆${lunar.getMonthInChinese()}月${lunar.getDayInChinese()}`;
+        const jieQi = lunar.getJieQi();
+        const jieQiSpeech = jieQi ? `，今天是節氣${jieQi}` : "";
+        const yiArr = lunar.getDayYi() || [];
+        const jiArr = lunar.getDayJi() || [];
+        const yiSpeech = yiArr.length > 0 ? yiArr.slice(0, 5).join('、') : '諸事不宜';
+        const jiSpeech = jiArr.length > 0 ? jiArr.slice(0, 4).join('、') : '無特別禁忌';
+        const chongSpeech = `沖${lunar.getDayChongDesc()}煞${lunar.getDaySha()}`;
+
+        const replyMsg = `今天是${lunarDateStr}${jieQiSpeech}。今日宜：${yiSpeech}；忌：${jiSpeech}；${chongSpeech}。`;
+        statusText.innerText = "📅 已為您查詢今日農民曆";
+        resultText.innerText = "📅 " + replyMsg;
+        voiceHint.innerText = "請點擊麥克風開始";
+
+        speak(replyMsg);
+    }
 window.addEventListener('DOMContentLoaded', () => {
+    initLunarWidget();
     loadChantPresets();
     loadSavedChantPrefs();
     loadCachedSoulData();
     fetchAndRenderTodos();
     fetchSoulData();
     fetchChantStats();
-    fetchCategories(); // ⬅️ 順便在這裡加上這一行，開網頁就自動載入分類！
+    fetchCategories();
 });
-
-
 </script>
 <!-- ✨ 全螢幕高清願景板與 369 沉浸練習視窗 -->
 <div class="fullscreen-vision-modal" id="fullscreenVisionModal" onclick="togglePurePhotoMode(event)">
@@ -3495,6 +3678,36 @@ window.addEventListener('DOMContentLoaded', () => {
         <button type="button" class="action-btn" id="saveCatBtn" onclick="saveCategoryItem()">💾 儲存分類設定</button>
     </div>
 </div>
-
+<!-- 彈出視窗 6：今日農民曆詳情卡片 -->
+<div class="modal-backdrop" id="almanacModal" onclick="closeModal('almanacModal')">
+    <div class="modal-card" onclick="event.stopPropagation()">
+        <div class="modal-title">
+            <span>📅 今日農民曆宜忌</span>
+            <button class="modal-close" onclick="closeModal('almanacModal')">✕</button>
+        </div>
+        <div class="almanac-banner">
+            <div id="almanacSolarFull" style="font-size: 0.85rem; color: #78350f; font-weight: 700;"></div>
+            <div class="almanac-lunar-big" id="almanacLunarFull"></div>
+            <div class="almanac-ganzhi" id="almanacGanZhi"></div>
+        </div>
+        <div id="almanacJieQiBox" style="background: #eff6ff; border: 1px solid #bfdbfe; color: #1e40af; padding: 8px 12px; border-radius: 12px; font-size: 0.86rem; font-weight: 700; text-align: center;"></div>
+        <div class="almanac-yiji-box">
+            <div class="almanac-row">
+                <div class="badge-yi">宜</div>
+                <div class="almanac-tags" id="almanacYiList"></div>
+            </div>
+            <div class="almanac-row">
+                <div class="badge-ji">忌</div>
+                <div class="almanac-tags" id="almanacJiList"></div>
+            </div>
+        </div>
+        <div style="background: #fffbeb; border: 1px solid #fde68a; border-radius: 14px; padding: 10px 12px; font-size: 0.85rem; color: #78350f; line-height: 1.6;">
+            <div><strong>🧭 沖煞：</strong><span id="almanacChongSha"></span></div>
+            <div><strong>👶 胎神占方：</strong><span id="almanacTaiShen"></span></div>
+            <div><strong>✨ 吉神宜趨：</strong><span id="almanacJiShen"></span></div>
+        </div>
+        <button type="button" class="action-btn" style="background: #d97706;" onclick="closeModal('almanacModal')">知道了，平安順心 🙏</button>
+    </div>
+</div>
 </body>
 </html>
